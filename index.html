@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>PulseCall — 1-on-1 Video Call</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <!-- LOBBY VIEW -->
+  <main id="lobbyView" class="view hidden">
+    <div class="lobby-bg-glow"></div>
+    <div class="lobby-card">
+      <div class="lobby-header">
+        <div class="brand-badge">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="23 7 16 12 23 17 23 7"></polygon>
+            <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+          </svg>
+        </div>
+        <div>
+          <h1>PulseCall</h1>
+          <p class="subtitle">Smooth 1-on-1 video calls. Share a link &amp; connect instantly.</p>
+        </div>
+      </div>
+
+      <div class="lobby-preview-wrap">
+        <video id="lobbyPreview" class="mirrored" autoplay playsinline muted></video>
+        <div id="lobbyPreviewPlaceholder" class="preview-placeholder hidden">
+          <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H14a2 2 0 0 1 2 2v3.34l1 1L23 7v10"></path>
+            <line x1="1" y1="1" x2="23" y2="23"></line>
+          </svg>
+          <span id="lobbyPreviewMessage">Camera preview unavailable</span>
+        </div>
+        <div class="lobby-preview-pill">
+          <span class="dot live"></span> Camera Ready
+        </div>
+      </div>
+
+      <div class="lobby-actions">
+        <button id="createCallBtn" class="btn-primary">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="23 7 16 12 23 17 23 7"></polygon>
+            <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+          </svg>
+          Start New Video Call
+        </button>
+
+        <div class="divider"><span>or join with a link</span></div>
+
+        <form id="joinForm" class="join-form">
+          <input
+            id="joinInput"
+            type="text"
+            placeholder="Paste call link or code (e.g. abc-defg-hij)"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button type="submit" class="btn-secondary">Join</button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <!-- ACTIVE CALL VIEW (?call=roomId) -->
+  <main id="callView" class="view call-stage hidden">
+    <!-- Remote Fullscreen Video -->
+    <video id="remoteVideo" class="remote-video" autoplay playsinline></video>
+
+    <!-- Remote Camera Off Placeholder -->
+    <div id="remoteCamOff" class="remote-placeholder hidden">
+      <div class="avatar-circle">
+        <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+          <circle cx="12" cy="7" r="4"></circle>
+        </svg>
+      </div>
+      <p>Camera is off</p>
+    </div>
+
+    <!-- Local Video Container: Fullscreen while waiting, Draggable PiP when connected -->
+    <div id="localPip" class="local-pip waiting-fullscreen">
+      <video id="localVideo" class="mirrored" autoplay playsinline muted></video>
+      <div id="localCamOff" class="local-cam-off hidden">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H14a2 2 0 0 1 2 2v3.34l1 1L23 7v10"></path>
+          <line x1="1" y1="1" x2="23" y2="23"></line>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Subtle top/bottom gradients for legible HUD -->
+    <div class="scrim-top hud-element"></div>
+    <div class="scrim-bottom hud-element"></div>
+
+    <!-- Top Floating HUD -->
+    <header class="top-hud hud-element">
+      <div class="status-pill">
+        <span id="statusDot" class="dot waiting"></span>
+        <span id="statusText">Waiting…</span>
+        <span id="callTimer" class="call-timer hidden">00:00</span>
+      </div>
+
+      <div class="top-hud-right">
+        <div id="remoteMutedBadge" class="muted-badge hidden">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="1" y1="1" x2="23" y2="23"></line>
+            <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path>
+            <path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path>
+            <line x1="12" y1="19" x2="12" y2="23"></line>
+            <line x1="8" y1="23" x2="16" y2="23"></line>
+          </svg>
+          Muted
+        </div>
+
+        <button id="topCopyBtn" class="icon-pill-btn" title="Copy call link">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+          </svg>
+          <span>Copy Link</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Waiting Share Overlay (shown when alone in the room) -->
+    <section id="waitingCard" class="waiting-card">
+      <div class="pulse-ring">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+        </svg>
+      </div>
+      <h2>Share this link to start</h2>
+      <p>Anyone who opens this link will join your video call with their camera open.</p>
+      <div class="share-link-row">
+        <input id="shareLinkInput" type="text" readonly />
+        <button id="copyLinkBtn" class="btn-copy">Copy</button>
+      </div>
+      <button id="nativeShareBtn" class="btn-share-native hidden">Share Link</button>
+    </section>
+
+    <!-- Bottom Telegram-style Control Dock -->
+    <footer class="control-dock hud-element">
+      <button id="flipCamBtn" class="ctrl-btn" title="Flip camera" aria-label="Flip camera">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+          <path d="M9 13a3 3 0 0 1 5.12-2.12"></path>
+          <polyline points="15 8 15 11 12 11"></polyline>
+          <path d="M15 14a3 3 0 0 1-5.12 2.12"></path>
+          <polyline points="9 19 9 16 12 16"></polyline>
+        </svg>
+        <span>Flip</span>
+      </button>
+
+      <button id="toggleCamBtn" class="ctrl-btn" title="Toggle camera" aria-label="Toggle camera">
+        <svg class="icon-on" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="23 7 16 12 23 17 23 7"></polygon>
+          <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+        </svg>
+        <svg class="icon-off hidden" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H14a2 2 0 0 1 2 2v3.34l1 1L23 7v10"></path>
+          <line x1="1" y1="1" x2="23" y2="23"></line>
+        </svg>
+        <span>Video</span>
+      </button>
+
+      <button id="toggleMicBtn" class="ctrl-btn" title="Mute microphone" aria-label="Mute microphone">
+        <svg class="icon-on" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+          <line x1="12" y1="19" x2="12" y2="23"></line>
+          <line x1="8" y1="23" x2="16" y2="23"></line>
+        </svg>
+        <svg class="icon-off hidden" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="1" y1="1" x2="23" y2="23"></line>
+          <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path>
+          <path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path>
+          <line x1="12" y1="19" x2="12" y2="23"></line>
+          <line x1="8" y1="23" x2="16" y2="23"></line>
+        </svg>
+        <span>Mute</span>
+      </button>
+
+      <button id="endCallBtn" class="ctrl-btn danger" title="End call" aria-label="End call">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"></path>
+          <line x1="23" y1="1" x2="1" y2="23"></line>
+        </svg>
+        <span>End</span>
+      </button>
+    </footer>
+
+    <!-- Modal Overlay (Call Ended, Room Full, Camera Error) -->
+    <div id="modalOverlay" class="modal-overlay hidden">
+      <div class="modal-card">
+        <h2 id="modalTitle">Call Ended</h2>
+        <p id="modalMessage">You left the video call.</p>
+        <div class="modal-actions">
+          <button id="modalPrimaryBtn" class="btn-primary">Rejoin Call</button>
+          <button id="modalSecondaryBtn" class="btn-secondary">New Call</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden">Link copied!</div>
+
+  <!-- PeerJS (free WebRTC signaling for static GitHub Pages hosting) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
